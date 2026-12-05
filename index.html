@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Archang</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Nunito:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--sky:#12183a;--sky2:#1d2656;--snow:#fbf3e0;--pine:#2f7a4d;--gold:#f5c04a;--berry:#d8465a;--ink:#2a2230}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Nunito,system-ui,sans-serif;background:linear-gradient(var(--sky),var(--sky2));color:var(--snow);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);overflow-x:hidden}
+#app{max-width:480px;margin:0 auto;padding:18px 18px 28px;display:flex;flex-direction:column;gap:14px;min-height:100%}
+h1{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:30px;line-height:1.1;text-align:center}
+h1 b{color:var(--gold)}
+p.sub{text-align:center;opacity:.85}
+svg#tree{width:100%;max-height:46vh;touch-action:manipulation}
+.panel{background:var(--snow);color:var(--ink);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button{font:700 17px Nunito,sans-serif;border:0;border-radius:16px;padding:14px;cursor:pointer;color:var(--ink);background:#fff;box-shadow:inset 0 0 0 2px #e6dcc2}
+button.main{background:var(--gold);box-shadow:0 4px 0 #d49a22}
+button:active{transform:translateY(2px)}
+button:focus-visible{outline:3px solid var(--berry);outline-offset:2px}
+.colors{display:flex;justify-content:center;gap:12px}
+.colors button{width:42px;height:42px;padding:0;border-radius:50%;box-shadow:none}
+.colors button.on{outline:3px solid var(--ink);outline-offset:2px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:21px;text-align:center}
+.bar{height:8px;border-radius:8px;background:#e6dcc2;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pine);transition:width .3s}
+.big{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:44px;text-align:center;color:var(--pine)}
+.hint{font-size:14px;text-align:center;opacity:.7}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ====== SOZLAMA: BotFather'da /newapp qilganingizda bergan qisqa nomni shu yerga yozing ======
+const BOT = "archayasa_bot";
+const APP_SHORT = "archa";
+// =========================================================================================
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const QS = [
+  ["Sevimli ichimlik?", ["Choy","Kofe","Sharbat","Kola"]],
+  ["Dam olish kuni nima qiladi?", ["Uxlaydi","Do'stlar bilan","Telefonda","Sayr qiladi"]],
+  ["Yangi yilda eng sevgani?", ["Mandarin","Olivye","Sovg'a","Salyut"]],
+  ["Eng katta qo'rquvi?", ["Balandlik","Qorong'u","Yolg'izlik","Hasharot"]],
+  ["Sevimli fasli?", ["Qish","Bahor","Yoz","Kuz"]]
+];
+const COLORS = ["#d8465a","#f5c04a","#4aa8f5","#b56bf0","#ffffff"];
+const app = document.getElementById("app");
+const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+const myName = (user && user.first_name || "Do'stim").slice(0, 20);
+let balls = [], color = COLORS[0], answers = [];
+
+function enc(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
+function dec(s){try{s=s.replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
+function el(tag, cls, text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function clear(){app.replaceChildren()}
+function head(a, b){const h=el("h1");h.append(a+" ");const s=el("b",null,b);h.append(s);return h}
+
+function treeSVG(interactive){
+  const NS="http://www.w3.org/2000/svg";
+  const s=document.createElementNS(NS,"svg");s.id="tree";s.setAttribute("viewBox","0 0 300 340");
+  s.innerHTML='<polygon points="150,22 214,130 86,130" fill="#2f7a4d"/><polygon points="150,70 242,200 58,200" fill="#2a6d45"/><polygon points="150,120 270,276 30,276" fill="#245f3c"/><rect x="132" y="276" width="36" height="34" fill="#7a4a2b"/><polygon points="150,2 156,16 172,16 159,25 164,41 150,31 136,41 141,25 128,16 144,16" fill="#f5c04a"/>';
+  balls.forEach(b=>{const c=document.createElementNS(NS,"circle");c.setAttribute("cx",b.x);c.setAttribute("cy",b.y);c.setAttribute("r",8);c.setAttribute("fill",b.c);c.setAttribute("stroke","#0003");s.appendChild(c)});
+  if(interactive) s.addEventListener("click",e=>{
+    const r=s.getBoundingClientRect(),k=300/r.width;
+    const x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+    if(y>40&&y<280&&Math.abs(x-150)<(y-20)*0.5+4){balls.push({x:x,y:y,c:color});decorate()}
+  });
+  return s;
+}
+
+function home(){
+  clear();
+  app.append(head("Yangi yil archangda","kim eng tepada?"));
+  app.append(treeSVG(false));
+  const p=el("div","panel");
+  p.append(el("p","sub","Archangni bezaysan, do'stlaringga yuborasan. Kim seni yaxshiroq bilsa, o'sha tepaga chiqadi."));
+  const b=el("button","main","Archamni bezash");b.onclick=decorate;p.append(b);
+  app.append(p);
+}
+
+function decorate(){
+  clear();
+  app.append(head("Archangni","beza"));
+  app.append(treeSVG(true));
+  const p=el("div","panel");
+  p.append(el("p","hint","Rangni tanla, keyin archaga bos"));
+  const cs=el("div","colors");
+  COLORS.forEach(c=>{const b=el("button",c===color?"on":"");b.style.background=c;b.setAttribute("aria-label","Rang");b.onclick=()=>{color=c;decorate()};cs.append(b)});
+  p.append(cs);
+  const u=el("button",null,"Oxirgisini o'chirish");u.onclick=()=>{balls.pop();decorate()};
+  const n=el("button","main","Davom etish");n.onclick=()=>{answers=[];ask(0)};
+  p.append(u,n);app.append(p);
+}
+
+function ask(i){
+  clear();
+  app.append(head("O'zing","haqingda"));
+  app.append(treeSVG(false));
+  const p=el("div","panel");
+  const bar=el("div","bar");const fill=el("i");fill.style.width=(i/QS.length*100)+"%";bar.append(fill);
+  p.append(bar,el("div","q",QS[i][0]));
+  const o=el("div","opts");
+  QS[i][1].forEach((t,j)=>{const b=el("button",null,t);b.onclick=()=>{answers[i]=j;i+1<QS.length?ask(i+1):share()};o.append(b)});
+  p.append(o);app.append(p);
+}
+
+function share(){
+  clear();
+  app.append(head("Archang","tayyor!"));
+  app.append(treeSVG(false));
+  const link=`https://t.me/${BOT}/${APP_SHORT}?startapp=${enc({n:myName,a:answers})}`;
+  const p=el("div","panel");
+  p.append(el("p","sub","Havolani do'stlaringga yubor. Ular seni qanchalik bilishini ko'ramiz."));
+  const b=el("button","main","Do'stlarga yuborish");
+  b.onclick=()=>{
+    const u="https://t.me/share/url?url="+encodeURIComponent(link)+"&text="+encodeURIComponent("Meni qanchalik bilasan? Archamga chiq!");
+    tg?tg.openTelegramLink(u):window.open(u,"_blank");
+  };
+  p.append(b);app.append(p);
+}
+
+function friend(data){
+  let i=0,score=0;
+  const name=String(data.n||"Do'stim").slice(0,20);
+  (function step(){
+    clear();
+    app.append(head(name,"seni kutmoqda"));
+    app.append(treeSVG(false));
+    const p=el("div","panel");
+    if(i>=QS.length){
+      p.append(el("div","big",score+" / "+QS.length));
+      p.append(el("p","sub",score>=4?name+" archasida eng tepadasan!":score>=2?"O'rtadagi shoxdasan. Yana urinib ko'r!":"Pastki shoxdasan. "+name+"ni yaxshiroq o'rgan!"));
+      const b=el("button","main","Men ham archa bezayman");b.onclick=home;p.append(b);
+    }else{
+      const bar=el("div","bar");const f=el("i");f.style.width=(i/QS.length*100)+"%";bar.append(f);
+      p.append(bar,el("div","q",name+": "+QS[i][0].toLowerCase()));
+      const o=el("div","opts");
+      QS[i][1].forEach((t,j)=>{const b=el("button",null,t);b.onclick=()=>{if(j===data.a[i])score++;i++;step()};o.append(b)});
+      p.append(o);
+    }
+    app.append(p);
+  })();
+}
+
+const sp=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.start_param;
+const d=sp&&dec(sp);
+(d&&Array.isArray(d.a)&&d.a.length===QS.length)?friend(d):home();
+</script>
+</body>
+</html>
